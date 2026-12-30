@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>年会实时弹幕大屏</title>
+  <style>
+    :root {
+      --bg-top: #5e0909;
+      --bg-mid: #8b0f14;
+      --bg-bot: #3d0406;
+      --gold-light: #ffe58f;
+      --gold: #f5c04d;
+      --gold-deep: #c78b20;
+      --danmaku-size: 32px;
+      --danmaku-duration: 11s;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 207, 94, 0.24) 0%, rgba(255, 196, 61, 0) 42%),
+        radial-gradient(circle at 12% 85%, rgba(255, 174, 51, 0.16) 0%, rgba(255, 174, 51, 0) 38%),
+        radial-gradient(circle at 88% 82%, rgba(255, 200, 87, 0.14) 0%, rgba(255, 200, 87, 0) 35%),
+        linear-gradient(160deg, var(--bg-top) 0%, var(--bg-mid) 48%, var(--bg-bot) 100%);
+      color: var(--gold-light);
+      user-select: none;
+    }
+
+    /* 金色边框装饰 */
+    .frame {
+      position: fixed;
+      inset: 14px;
+      border: 1.5px solid rgba(245, 192, 77, 0.35);
+      border-radius: 18px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .frame::before {
+      content: "";
+      position: fixed;
+      inset: 22px;
+      border: 1px dashed rgba(255, 229, 143, 0.18);
+      border-radius: 14px;
+    }
+
+    /* 飘落微光金尘 */
+    .particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .particle {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff3c4 0%, #f5c04d 55%, rgba(245, 192, 77, 0) 100%);
+      opacity: 0.45;
+      animation: floatUp linear infinite;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(105vh) scale(0.7); opacity: 0; }
+      15% { opacity: 0.55; }
+      85% { opacity: 0.45; }
+      100% { transform: translateY(-10vh) scale(1.2); opacity: 0; }
+    }
+
+    /* 顶部大标题 */
+    .header {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      padding-top: 38px;
+      pointer-events: none;
+    }
+
+    .title {
+      font-size: clamp(36px, 4.4vw, 68px);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      background: linear-gradient(180deg, #fff6d1 0%, #ffd666 55%, #d49622 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+    }
+
+    .subtitle {
+      margin-top: 10px;
+      font-size: clamp(14px, 1.5vw, 22px);
+      letter-spacing: 0.2em;
+      color: rgba(255, 229, 143, 0.88);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 右上角极简状态点 */
+    .status-badge {
+      position: fixed;
+      top: 30px;
+      right: 36px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(45, 4, 6, 0.55);
+      border: 1px solid rgba(245, 192, 77, 0.35);
+      font-size: 13px;
+      color: rgba(255, 229, 143, 0.9);
+      backdrop-filter: blur(6px);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #faad14;
+      box-shadow: 0 0 8px rgba(250, 173, 20, 0.85);
+    }
+
+    .status-dot.online {
+      background: #52c41a;
+      box-shadow: 0 0 8px rgba(82, 196, 26, 0.9);
+    }
+
+    /* 弹幕画布 */
+    .stage {
+      position: fixed;
+      top: 155px;
+      bottom: 40px;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .danmaku-item {
+      position: absolute;
+      left: 100%;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(66, 7, 10, 0.72) 0%, rgba(102, 12, 17, 0.62) 100%);
+      border: 1.5px solid rgba(245, 192, 77, 0.52);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 243, 196, 0.28);
+      font-size: var(--danmaku-size);
+      font-weight: 700;
+      line-height: 1.2;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      will-change: transform;
+      animation-name: slideLeft;
+      animation-timing-function: linear;
+      animation-fill-mode: forwards;
+    }
+
+    .danmaku-name {
+      color: #ffd666;
+      font-weight: 800;
+    }
+
+    @keyframes slideLeft {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(calc(-100vw - 120%), 0, 0);
+      }
+    }
+
+    /* 空白热场提示 */
+    .empty-hint {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 8;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .empty-hint.hidden {
+      opacity: 0;
+    }
+
+    .empty-hint span {
+      padding: 14px 30px;
+      border-radius: 999px;
+      background: rgba(52, 6, 8, 0.42);
+      border: 1px solid rgba(245, 192, 77, 0.3);
+      font-size: clamp(18px, 2vw, 28px);
+      letter-spacing: 0.14em;
+      color: rgba(255, 229, 143, 0.78);
+    }
+
+    /* 右下角扫码卡片 */
+    .qr-card {
+      position: fixed;
+      right: 36px;
+      bottom: 34px;
+      z-index: 30;
+      width: 176px;
+      padding: 12px 12px 10px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fffdf6 0%, #fff4d6 100%);
+      border: 2px solid var(--gold);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      color: #7a1012;
+    }
+
+    .qr-box {
+      width: 148px;
+      height: 148px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .qr-box img,
+    .qr-box canvas {
+      width: 148px !important;
+      height: 148px !important;
+      display: block;
+    }
+
+    .qr-label {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .qr-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: #a64b2a;
+      word-break: break-all;
+    }
+
+    /* 左下角隐藏式应急控制栏（鼠标悬停时变清晰） */
+    .controls {
+      position: fixed;
+      left: 34px;
+      bottom: 34px;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(38, 4, 6, 0.72);
+      border: 1px solid rgba(245, 192, 77, 0.35);
+      backdrop-filter: blur(8px);
+      opacity: 0.16;
+      transition: opacity 0.25s ease;
+    }
+
+    .controls:hover {
+      opacity: 1;
+    }
+
+    .ctrl-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(245, 192, 77, 0.45);
+      background: rgba(139, 15, 20, 0.8);
+      color: var(--gold-light);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(199, 139, 32, 0.45);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-btn.danger {
+      border-color: rgba(255, 120, 117, 0.6);
+      color: #ffd8d6;
+    }
+
+    .counter {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 12px;
+      color: rgba(255, 229, 143, 0.8);
+    }
+
+    /* 轻量提示条 */
+    .toast {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 60;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(45, 4, 6, 0.88);
+      border: 1px solid var(--gold);
+      color: var(--gold-light);
+      font-size: 15px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .qr-card {
+        width: 132px;
+        right: 18px;
+        bottom: 18px;
+        padding: 8px;
+      }
+      .qr-box, .qr-box img, .qr-box canvas {
+        width: 112px !important;
+        height: 112px !important;
+      }
+      .controls {
+        left: 18px;
+        bottom: 18px;
+        max-width: calc(100vw - 170px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="particles" id="particles"></div>
+  <div class="frame"></div>
+
+  <header class="header">
+    <h1 class="title" id="eventTitle">2026 年度盛典</h1>
+    <p class="subtitle" id="eventSubtitle">扫码发送实时祝福 · 欢聚一堂共迎新年</p>
+  </header>
+
+  <div class="status-badge" id="statusBadge">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">初始化中…</span>
+  </div>
+
+  <div class="empty-hint" id="emptyHint">
+    <span>扫描右下角二维码，发出第一条年会祝福</span>
+  </div>
+
+  <main class="stage" id="stage" aria-live="polite"></main>
+
+  <aside class="qr-card" aria-label="扫码发弹幕">
+    <div class="qr-box" id="qrBox">
+      <span style="font-size:12px;color:#8c2a1f;">二维码生成中…</span>
+    </div>
+    <div class="qr-label">微信扫码发弹幕</div>
+    <div class="qr-sub" id="qrSub">实名直上大屏</div>
+  </aside>
+
+  <nav class="controls" aria-label="大屏控制">
+    <button class="ctrl-btn" id="btnTest" type="button">测试一条</button>
+    <button class="ctrl-btn" id="btnSize" type="button">字号：中</button>
+    <button class="ctrl-btn" id="btnSpeed" type="button">速度：中</button>
+    <button class="ctrl-btn" id="btnFullscreen" type="button">全屏</button>
+    <button class="ctrl-btn danger" id="btnClear" type="button">应急清屏</button>
+    <span class="counter" id="countLabel">累计 0 条</span>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      const cfg = window.DANMAKU_CONFIG || {};
+      const eventTitle = cfg.EVENT_TITLE || '2026 年度盛典';
+      const eventSubtitle = cfg.EVENT_SUBTITLE || '扫码发送实时祝福 · 欢聚一堂共迎新年';
+      const clearPin = String(cfg.CLEAR_PIN || '2026');
+
+      document.title = eventTitle + ' - 实时弹幕大屏';
+      document.getElementById('eventTitle').textContent = eventTitle;
+      document.getElementById('eventSubtitle').textContent = eventSubtitle;
+
+      const stage = document.getElementById('stage');
+      const emptyHint = document.getElementById('emptyHint');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      const countLabel = document.getElementById('countLabel');
+      const toastEl = document.getElementById('toast');
+
+      let totalCount = 0;
+      let laneFreeAt = [];
+      let toastTimer = null;
+      let supabaseClient = null;
+      let isOnlineMode = false;
+      const seenIds = new Set();
+
+      const sizePresets = [
+        { label: '小', px: 24, track: 56 },
+        { label: '中', px: 32, track: 68 },
+        { label: '大', px: 42, track: 84 }
+      ];
+      let sizeIndex = 1;
+
+      const speedPresets = [
+        { label: '慢', sec: 14 },
+        { label: '中', sec: 11 },
+        { label: '快', sec: 8 }
+      ];
+      let speedIndex = 1;
+
+      // 生成飘落金尘粒子
+      function initParticles() {
+        const box = document.getElementById('particles');
+        const total = 26;
+        for (let i = 0; i < total; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'particle';
+          dot.style.left = Math.random() * 100 + 'vw';
+          dot.style.animationDuration = (9 + Math.random() * 12).toFixed(1) + 's';
+          dot.style.animationDelay = (-Math.random() * 18).toFixed(1) + 's';
+          const sz = (3 + Math.random() * 4).toFixed(1);
+          dot.style.width = sz + 'px';
+          dot.style.height = sz + 'px';
+          box.appendChild(dot);
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+      }
+
+      function setStatus(online, text) {
+        isOnlineMode = online;
+        statusDot.classList.toggle('online', online);
+        statusText.textContent = text;
+      }
+
+      // 计算手机端地址并生成二维码
+      function getSendUrl() {
+        if (cfg.SEND_URL && /^https?:\/\//i.test(cfg.SEND_URL.trim())) {
+          return cfg.SEND_URL.trim();
+        }
+        const url = new URL('send.html', window.location.href);
+        return url.href;
+      }
+
+      function renderQRCode() {
+        const sendUrl = getSendUrl();
+        const qrBox = document.getElementById('qrBox');
+        const qrSub = document.getElementById('qrSub');
+        qrBox.innerHTML = '';
+
+        if (window.location.protocol === 'file:') {
+          qrSub.textContent = '上线后手机即可扫码';
+        }
+
+        if (typeof window.QRCode === 'function') {
+          new window.QRCode(qrBox, {
+            text: sendUrl,
+            width: 148,
+            height: 148,
+            colorDark: '#6b0b0d',
+            colorLight: '#ffffff',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+        } else {
+          qrBox.innerHTML = '<div style="font-size:11px;padding:8px;color:#7a1012;word-break:break-all;">' + sendUrl + '</div>';
+        }
+      }
+
+      // 挑选空闲轨道，避免弹幕重叠
+      function pickLane() {
+        const trackHeight = sizePresets[sizeIndex].track;
+        const laneCount = Math.max(3, Math.floor((stage.clientHeight - 16) / trackHeight));
+        const now = Date.now();
+        while (laneFreeAt.length < laneCount) {
+          laneFreeAt.push(0);
+        }
+        const freeLanes = [];
+        for (let i = 0; i < laneCount; i++) {
+          if (laneFreeAt[i] <= now) freeLanes.push(i);
+        }
+        let chosen;
+        if (freeLanes.length > 0) {
+          chosen = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+        } else {
+          chosen = 0;
+          for (let i = 1; i < laneCount; i++) {
+            if (laneFreeAt[i] < laneFreeAt[chosen]) chosen = i;
+          }
+        }
+        const durationMs = speedPresets[speedIndex].sec * 1000;
+        laneFreeAt[chosen] = now + Math.max(1600, Math.floor(durationMs * 0.28));
+        return chosen * trackHeight + 10;
+      }
+
+      // 渲染单条弹幕
+      function spawnDanmaku(item) {
+        if (!item || !item.content) return;
+        if (item.id && seenIds.has(item.id)) return;
+        if (item.id) {
+          seenIds.add(item.id);
+          if (seenIds.size > 500) {
+            const first = seenIds.values().next().value;
+            seenIds.delete(first);
+          }
+        }
+
+        const el = document.createElement('div');
+        el.className = 'danmaku-item';
+        el.style.top = pickLane() + 'px';
+
+        const duration = speedPresets[speedIndex].sec + (Math.random() * 1.8 - 0.9);
+        el.style.animationDuration = duration.toFixed(2) + 's';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'danmaku-name';
+        nameSpan.textContent = (item.sender_name || '同事') + '：';
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = String(item.content).slice(0, 60);
+        textSpan.style.color = item.color || '#FFF6D1';
+
+        el.appendChild(nameSpan);
+        el.appendChild(textSpan);
+        stage.appendChild(el);
+
+        totalCount += 1;
+        countLabel.textContent = '累计 ' + totalCount + ' 条';
+        emptyHint.classList.add('hidden');
+
+        el.addEventListener('animationend', () => el.remove());
+      }
+
+      function clearScreenOnly() {
+        stage.innerHTML = '';
+        laneFreeAt = [];
+      }
+
+      // 判断是否已经填了真实的 Supabase 配置
+      function hasSupabaseConfig() {
+        return Boolean(
+          cfg.SUPABASE_URL &&
+          cfg.SUPABASE_ANON_KEY &&
+          !cfg.SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+          !cfg.SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY') &&
+          window.supabase &&
+          typeof window.supabase.createClient === 'function'
+        );
+      }
+
+      async function initRealtime() {
+        if (!hasSupabaseConfig()) {
+          setStatus(false, '本地演示模式（未连云端）');
+          setupDemoChannel();
+          return;
+        }
+
+        try {
+          supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL.trim(), cfg.SUPABASE_ANON_KEY.trim());
+
+          // 先拉取最近 5 条做热场
+          const { data, error } = await supabaseClient
+            .from('danmaku')
+            .select('id, sender_name, content, color, created_at')
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (error) {
+            console.error('读取历史弹幕失败：', error);
+            setStatus(false, '云端连接失败，请检查配置');
+            showToast('连接云端失败：' + (error.message || '请检查 config.js'));
+            return;
+          }
+
+          if (Array.isArray(data) && data.length > 0) {
+            data.reverse().forEach((row, idx) => {
+              setTimeout(() => spawnDanmaku(row), idx * 900);
+            });
+          }
+
+          // 订阅实时新增与清屏事件
+          supabaseClient
+            .channel('annual-danmaku-room')
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'danmaku' },
+              (payload) => spawnDanmaku(payload.new)
+            )
+            .on(
+              'postgres_changes',
+              { event: 'DELETE', schema: 'public', table: 'danmaku' },
+              () => clearScreenOnly()
+            )
+            .subscribe((status) => {
+              if (status === 'SUBSCRIBED') {
+                setStatus(true, '实时已连接 · 随时发弹幕');
+              } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                setStatus(false, '连接抖动，正在重连…');
+              }
+            });
+        } catch (err) {
+          console.error(err);
+          setStatus(false, '初始化异常，已切演示模式');
+          setupDemoChannel();
+        }
+      }
+
+      // 本地演示联动通道（同一浏览器打开 send.html 发弹幕，这里也能立刻收到）
+      function setupDemoChannel() {
+        if ('BroadcastChannel' in window) {
+          const ch = new BroadcastChannel('annual_danmaku_demo');
+          ch.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'danmaku') {
+              spawnDanmaku(event.data.payload);
+            } else if (event.data && event.data.type === 'clear') {
+              clearScreenOnly();
+            }
+          });
+        }
+        window.addEventListener('storage', (event) => {
+          if (event.key === 'annual_danmaku_last' && event.newValue) {
+            try {
+              const payload = JSON.parse(event.newValue);
+              spawnDanmaku(payload);
+            } catch (_) {}
+          }
+        });
+      }
+
+      // 绑定控制栏按钮
+      const demoSamples = [
+        { sender_name: '张三', content: '祝大家 2026 新年快乐，财源广进！', color: '#FFE58F' },
+        { sender_name: '李四', content: '今晚特等奖一定要抽中我啊！', color: '#FFFFFF' },
+        { sender_name: '王芳', content: '我们团队 2026 业绩再翻倍！', color: '#FFD1DC' },
+        { sender_name: '陈明', content: '老板大气，红包再大一点！', color: '#FFB86C' }
+      ];
+      let sampleIdx = 0;
+
+      document.getElementById('btnTest').addEventListener('click', () => {
+        const sample = demoSamples[sampleIdx % demoSamples.length];
+        sampleIdx += 1;
+        spawnDanmaku({
+          id: 'demo-' + Date.now() + '-' + sampleIdx,
+          sender_name: sample.sender_name,
+          content: sample.content,
+          color: sample.color
+        });
+      });
+
+      document.getElementById('btnSize').addEventListener('click', (e) => {
+        sizeIndex = (sizeIndex + 1) % sizePresets.length;
+        document.documentElement.style.setProperty('--danmaku-size', sizePresets[sizeIndex].px + 'px');
+        e.currentTarget.textContent = '字号：' + sizePresets[sizeIndex].label;
+        showToast('已切换字号：' + sizePresets[sizeIndex].label);
+      });
+
+      document.getElementById('btnSpeed').addEventListener('click', (e) => {
+        speedIndex = (speedIndex + 1) % speedPresets.length;
+        document.documentElement.style.setProperty('--danmaku-duration', speedPresets[speedIndex].sec + 's');
+        e.currentTarget.textContent = '速度：' + speedPresets[speedIndex].label;
+        showToast('已切换速度：' + speedPresets[speedIndex].label);
+      });
+
+      document.getElementById('btnFullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {
+            showToast('请直接按键盘 F11 进入全屏');
+          });
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      document.getElementById('btnClear').addEventListener('click', async () => {
+        const input = window.prompt('请输入应急清屏口令（默认在 config.js 的 CLEAR_PIN）：');
+        if (input === null) return;
+        if (input.trim() !== clearPin) {
+          showToast('口令不正确，未执行清屏');
+          return;
+        }
+        clearScreenOnly();
+        if (isOnlineMode && supabaseClient) {
+          const { error } = await supabaseClient
+            .from('danmaku')
+            .delete()
+            .not('id', 'is', null);
+          if (error) {
+            showToast('屏幕已清空，但云端清理失败：' + error.message);
+            return;
+          }
+          showToast('已清空大屏及云端记录');
+        } else {
+          showToast('已清空当前屏幕');
+        }
+      });
+
+      initParticles();
+      renderQRCode();
+      initRealtime();
+    })();
+  </script>
+</body>
+</html>

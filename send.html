@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>扫码发弹幕</title>
+  <style>
+    :root {
+      --bg-top: #6d0b0d;
+      --bg-bot: #3f0406;
+      --card-bg: rgba(74, 8, 10, 0.86);
+      --gold-light: #ffe58f;
+      --gold: #f5c04d;
+      --gold-deep: #c78b20;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 207, 94, 0.28) 0%, rgba(255, 207, 94, 0) 48%),
+        linear-gradient(175deg, var(--bg-top) 0%, #8b1116 42%, var(--bg-bot) 100%);
+      color: var(--gold-light);
+    }
+
+    .wrap {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 28px 18px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .hero-tag {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(245, 192, 77, 0.16);
+      border: 1px solid rgba(245, 192, 77, 0.45);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      margin-bottom: 10px;
+    }
+
+    .hero h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(180deg, #fff6d1 0%, #ffd666 60%, #d49622 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p {
+      margin-top: 6px;
+      font-size: 13px;
+      color: rgba(255, 229, 143, 0.8);
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1.5px solid rgba(245, 192, 77, 0.45);
+      border-radius: 20px;
+      padding: 20px 18px 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    .required {
+      color: #ff9c6e;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .hint {
+      font-size: 12px;
+      font-weight: 400;
+      color: rgba(255, 229, 143, 0.68);
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      border: 1.5px solid rgba(245, 192, 77, 0.38);
+      border-radius: 12px;
+      background: rgba(40, 4, 6, 0.55);
+      color: #fff6d1;
+      font-size: 16px;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(245, 192, 77, 0.2);
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+      color: rgba(255, 229, 143, 0.42);
+    }
+
+    textarea {
+      min-height: 98px;
+      resize: none;
+      line-height: 1.5;
+    }
+
+    .char-count {
+      text-align: right;
+      margin-top: 5px;
+      font-size: 12px;
+      color: rgba(255, 229, 143, 0.68);
+    }
+
+    /* 快捷祝福语 */
+    .quick-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .quick-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 192, 77, 0.35);
+      background: rgba(139, 15, 20, 0.6);
+      color: var(--gold-light);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .quick-chip:active {
+      background: rgba(245, 192, 77, 0.28);
+    }
+
+    /* 颜色圆点 */
+    .colors {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .color-dot {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .color-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.14);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+    }
+
+    /* 发送大按钮 */
+    .send-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffe07d 0%, #f0b429 100%);
+      color: #6d0b0d;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .send-btn:active {
+      transform: scale(0.98);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-line {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(255, 229, 143, 0.72);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 42px;
+      transform: translateX(-50%) translateY(16px);
+      padding: 11px 22px;
+      border-radius: 999px;
+      background: rgba(36, 4, 6, 0.94);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-light);
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="hero-tag" id="eventTitle">2026 年度盛典</div>
+      <h1>发送年会弹幕</h1>
+      <p>必填本名 · 直接飞上大屏</p>
+    </header>
+
+    <form class="card" id="danmakuForm" novalidate>
+      <div class="field">
+        <div class="label-row">
+          <label for="senderName">你的本名 <span class="required">*必填</span></label>
+          <span class="hint">自动记住，下次免填</span>
+        </div>
+        <input
+          id="senderName"
+          type="text"
+          maxlength="12"
+          placeholder="请输入你的真实姓名"
+          autocomplete="name"
+          required
+        >
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="content">弹幕内容 <span class="required">*必填</span></label>
+          <span class="hint" id="maxHint">限 30 字</span>
+        </div>
+        <textarea
+          id="content"
+          maxlength="30"
+          placeholder="写下你的新年祝福或现场感言…"
+          required
+        ></textarea>
+        <div class="char-count" id="charCount">0 / 30</div>
+        <div class="quick-list" id="quickList">
+          <button class="quick-chip" type="button">2026 新年快乐！</button>
+          <button class="quick-chip" type="button">业绩长虹！</button>
+          <button class="quick-chip" type="button">特等奖冲我来！</button>
+          <button class="quick-chip" type="button">团队最棒！</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <span>弹幕字色</span>
+          <span class="hint">选一个显眼的颜色</span>
+        </div>
+        <div class="colors" id="colorPicker">
+          <button class="color-dot active" type="button" data-color="#FFE58F" style="background:#FFE58F" aria-label="亮金色"></button>
+          <button class="color-dot" type="button" data-color="#FFFFFF" style="background:#FFFFFF" aria-label="纯白色"></button>
+          <button class="color-dot" type="button" data-color="#FFD1DC" style="background:#FFD1DC" aria-label="浅粉色"></button>
+          <button class="color-dot" type="button" data-color="#FFB86C" style="background:#FFB86C" aria-label="暖橙色"></button>
+          <button class="color-dot" type="button" data-color="#9BE7FF" style="background:#9BE7FF" aria-label="冰青色"></button>
+        </div>
+      </div>
+
+      <button class="send-btn" id="sendBtn" type="submit">发射到大屏</button>
+      <div class="status-line" id="statusLine">正在准备连接…</div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      const cfg = window.DANMAKU_CONFIG || {};
+      const maxLength = Number(cfg.MAX_LENGTH) || 30;
+      const cooldownSec = Number(cfg.COOLDOWN_SECONDS) || 3;
+      const eventTitle = cfg.EVENT_TITLE || '2026 年度盛典';
+
+      document.getElementById('eventTitle').textContent = eventTitle;
+      document.title = eventTitle + ' - 扫码发弹幕';
+
+      const nameInput = document.getElementById('senderName');
+      const contentInput = document.getElementById('content');
+      const charCount = document.getElementById('charCount');
+      const maxHint = document.getElementById('maxHint');
+      const sendBtn = document.getElementById('sendBtn');
+      const statusLine = document.getElementById('statusLine');
+      const toastEl = document.getElementById('toast');
+      const form = document.getElementById('danmakuForm');
+
+      contentInput.maxLength = maxLength;
+      maxHint.textContent = '限 ' + maxLength + ' 字';
+      charCount.textContent = '0 / ' + maxLength;
+
+      let selectedColor = '#FFE58F';
+      let cooldownTimer = null;
+      let toastTimer = null;
+      let supabaseClient = null;
+      let isOnlineMode = false;
+
+      // 自动读取上次输入的本名
+      const savedName = localStorage.getItem('annual_danmaku_name');
+      if (savedName) nameInput.value = savedName;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+      }
+
+      function hasSupabaseConfig() {
+        return Boolean(
+          cfg.SUPABASE_URL &&
+          cfg.SUPABASE_ANON_KEY &&
+          !cfg.SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+          !cfg.SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY') &&
+          window.supabase &&
+          typeof window.supabase.createClient === 'function'
+        );
+      }
+
+      if (hasSupabaseConfig()) {
+        supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL.trim(), cfg.SUPABASE_ANON_KEY.trim());
+        isOnlineMode = true;
+        statusLine.textContent = '已连接大屏，点击即可实时上屏';
+      } else {
+        isOnlineMode = false;
+        statusLine.textContent = '当前为本地演示模式（同浏览器可测联动）';
+      }
+
+      function updateCount() {
+        charCount.textContent = contentInput.value.length + ' / ' + maxLength;
+      }
+
+      contentInput.addEventListener('input', updateCount);
+
+      document.getElementById('quickList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.quick-chip');
+        if (!btn) return;
+        contentInput.value = btn.textContent.slice(0, maxLength);
+        updateCount();
+        contentInput.focus();
+      });
+
+      document.getElementById('colorPicker').addEventListener('click', (e) => {
+        const dot = e.target.closest('.color-dot');
+        if (!dot) return;
+        document.querySelectorAll('.color-dot').forEach((d) => d.classList.remove('active'));
+        dot.classList.add('active');
+        selectedColor = dot.dataset.color || '#FFE58F';
+      });
+
+      function startCooldown() {
+        let left = cooldownSec;
+        sendBtn.disabled = true;
+        sendBtn.textContent = left + ' 秒后可再发';
+        clearInterval(cooldownTimer);
+        cooldownTimer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) {
+            clearInterval(cooldownTimer);
+            sendBtn.disabled = false;
+            sendBtn.textContent = '发射到大屏';
+          } else {
+            sendBtn.textContent = left + ' 秒后可再发';
+          }
+        }, 1000);
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const senderName = nameInput.value.trim();
+        const content = contentInput.value.trim();
+
+        if (!senderName) {
+          showToast('请先填写你的本名');
+          nameInput.focus();
+          return;
+        }
+        if (!content) {
+          showToast('请先输入想说的话');
+          contentInput.focus();
+          return;
+        }
+
+        localStorage.setItem('annual_danmaku_name', senderName);
+        sendBtn.disabled = true;
+        sendBtn.textContent = '发送中…';
+
+        const payload = {
+          sender_name: senderName,
+          content: content,
+          color: selectedColor
+        };
+
+        try {
+          if (isOnlineMode && supabaseClient) {
+            const { error } = await supabaseClient.from('danmaku').insert([payload]);
+            if (error) {
+              throw error;
+            }
+          } else {
+            // 本地演示模式联动同浏览器的 screen.html
+            const demoItem = Object.assign({ id: 'demo-' + Date.now() }, payload);
+            if ('BroadcastChannel' in window) {
+              const ch = new BroadcastChannel('annual_danmaku_demo');
+              ch.postMessage({ type: 'danmaku', payload: demoItem });
+              ch.close();
+            }
+            localStorage.setItem('annual_danmaku_last', JSON.stringify(demoItem));
+          }
+
+          contentInput.value = '';
+          updateCount();
+          showToast('已飞上大屏，抬头看看吧！');
+          startCooldown();
+        } catch (err) {
+          console.error(err);
+          showToast('发送失败：' + (err.message || '请稍后再试'));
+          sendBtn.disabled = false;
+          sendBtn.textContent = '发射到大屏';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
